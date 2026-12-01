@@ -24,7 +24,7 @@ Nextflow/
 ├── results/               # Pipeline output
 ├── main.nf                # Workflow definition
 ├── nextflow.config        # Workflow configuration
-└── readme.md
+└── README.md
 ```
 
 ## Requirements and containers
