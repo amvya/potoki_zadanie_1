@@ -1,180 +1,63 @@
-# Filogenia gronkowców na podstawie MLST – potok Snakemake
+# Staphylococcus phylogeny based on MLST
 
-Potok [Snakemake](https://snakemake.readthedocs.io/) typizujący genomy gronkowców metodą MLST (*Multilocus Sequence Typing*) i budujący na tej podstawie drzewo filogenetyczne metodą łączenia sąsiadów (*neighbour-joining*, NJ).
+Pipeline for typing *Staphylococcus* genomes using Multilocus Sequence Typing (MLST) and constructing a phylogenetic tree based on the identified allelic profiles using the neighbour-joining (NJ) method.
 
-> Projekt wykonany w ramach przedmiotu *Potoki obliczeniowe w Bioinformatyce*, 2026/27.
+The project contains two independent implementations of the same analysis:
 
-> Autorzy: Agata Zając, Karina Dal, Hanna Milnikel
+- Snakemake
+- Nextflow
 
-## Spis treści
+Project carried out as part of the course Computational Pipelines in Bioinformatics, 2026/27.
 
-1. [Opis działania](#opis-działania)
-2. [Struktura repozytorium](#struktura-repozytorium)
-3. [Wymagania i środowiska](#wymagania-i-środowiska)
-4. [Dane wejściowe](#dane-wejściowe)
-5. [Konfiguracja](#konfiguracja)
-6. [Uruchomienie](#uruchomienie)
-7. [Wyniki](#Schemat-plików-wynikowych)
-8. [Opis reguł](#opis-reguł)
-9. [Testowanie Potoku](#testowanie-potoku)
-10. [Wyniki i wizualizacja](#Wyniki-i-wizualizacja)
-11. [Porównanie wyników z literaturą](#Porównanie-wyników-z-literaturą)
+**Authors:** Agata Zając, Karina Dal, Hanna Milnikel
 
-## Opis działania
+## Table of contents
 
-Dla każdego genomu (asemblacji) z katalogu wskazanego w konfiguracji potok:
+- Overview
+- Repository structure
+- Testing the analysis
+- Results and visualization
+- Comparison with the literature
 
-1. wyszukuje programem `blastn` fragmenty genów MLST (sekwencje zapytań) w kontigach genomu,
-2. zachowuje wyłącznie trafienia obejmujące 100% sekwencji zapytania, bez przerw w dopasowaniu (pełnej długości kopie alleli),
-3. łączy trafienia dla wszystkich loci danego genomu,
-4. określa numery alleli i typ sekwencyjny (ST) genomu,
-5. łączy wyniki wszystkich genomów w jedną tabelę,
-6. wybiera po jednej (połączonej) sekwencji loci dla każdego ST,
-7. oblicza drzewo NJ i je wizualizuje.
+## Overview
 
-```
-blastn → filter → merge_flt → mlst → merge_mlst → unique → tree
- (locus × genom)              (genom)    (wszystkie genomy)
-```
+The analysis uses MLST to type *Staphylococcus* genomes and construct an NJ phylogenetic tree based on their allelic profiles.
 
-## Struktura repozytorium
+For each genome, the pipeline:
 
-```
+1. searches for fragments of the seven MLST loci using `blastn`,
+2. retains full-length, gapless hits covering 100% of the query sequence,
+3. identifies the allele of each locus,
+4. assigns a sequence type (ST),
+5. combines the results for all analysed genomes,
+6. selects one concatenated MLST sequence for each ST,
+7. constructs and visualizes an NJ phylogenetic tree.
+
+The analysis includes seven MLST loci: `arcC`, `aroE`, `glpF`, `gmk`, `pta`, `tpi` and `yqiL`.
+
+Both implementations perform the same analysis. The workflow-specific README files provide details about the requirements, input data, configuration and execution of each implementation.
+
+## Repository structure
+
+```text
 .
-├── Snakefile              # definicja potoku (reguły, zależności)
-├── config.yml             # konfiguracja (m.in. katalog z genomami)
-├── envs/                  # opisy środowisk conda
-│   ├── powb-snake.yml     #   Snakemake
-│   ├── powb-blast.yml     #   BLAST+
-│   └── powb-python.yml    #   Python i biblioteki dla skryptów
-├── scripts/               # skrypty Pythona wywoływane przez reguły
-│   ├── filter.py          #   filtrowanie wyników BLAST
-│   ├── mlst.py            #   przypisanie alleli i typu sekwencyjnego (ST)
-│   ├── unique.py          #   wybór unikatowych sekwencji (po jednej na ST)
-│   └── tree.py            #   budowa i rysowanie drzewa NJ
-├── input/
-│   ├── queries/           #   sekwencje zapytań: {seqid}.fna (po jednym locus)
-│   ├── alleles.fna        #   baza alleli MLST (FASTA)
-│   └── bigsdb.tsv         #   schemat MLST: profile alleli i odpowiadające im ST
-├── genomesdir/            # genomy do analizy: {asmid}.fna.gz (nazwa katalogu = klucz genomesdir w config.yml)
-├── output/                # wyniki (tworzone przez potok)
-├── log/                   # logi poszczególnych reguł (ignorowane przez git)
+├── Snakemake/       # Snakemake implementation
+├── Nextflow/        # Nextflow implementation
 ├── .gitignore
 └── README.md
 ```
 
-## Wymagania i środowiska
+Input data are not stored in the repository. Instructions for obtaining the required data are provided in the README of each implementation.
 
-Wymagany jest menedżer pakietów [conda](https://docs.conda.io/) (lub mamba/miniforge). Potok korzysta z trzech środowisk:
+## Testing the analysis
 
-| Środowisko    | Plik                  | Zawartość                                         | Używane przez                  |
-|---------------|-----------------------|---------------------------------------------------|--------------------------------|
-| `powb-snake`  | `envs/powb-snake.yml` | Snakemake 9.27                                    | uruchamianie potoku            |
-| `powb-blast`  | `envs/powb-blast.yml` | BLAST+ 2.17                                       | reguła `blastn`                |
-| `powb-python` | `envs/powb-python.yml`| Python 3.15, polars, biopython, toytree, packaging| reguły `filter`, `mlst`, `unique`, `tree` |
+The pipeline was tested on 349 *Staphylococcus aureus* genomes from Gordon et al. (2017).
 
-Ręcznie trzeba utworzyć tylko środowisko `powb-snake`; pozostałe Snakemake tworzy automatycznie (opcja `--use-conda`).
+The analysis included the identification of the seven MLST loci, allele assignment, sequence type determination and construction of an NJ phylogenetic tree.
 
-```bash
-conda env create -f envs/powb-snake.yml
-conda activate powb-snake
-```
+## Results and visualization
 
-## Dane wejściowe
-
-Dane wejściowe nie są częścią repozytorium. Należy je pobrać z serwera `celsius`
-do głównego katalogu projektu. Potrzebne są dwa katalogi:
-
-- `input/` – sekwencje zapytań i schemat MLST,
-- katalog z genomami do analizy, o nazwie zgodnej z kluczem `genomesdir` w `config.yml`.
-
-    scp -r <użytkownik>@celsius:<ścieżka_do_input> input
-  
-    scp -r <użytkownik>@celsius:<ścieżka_do_genomów> genomesdir
-
-Po pobraniu struktura powinna wyglądać następująco:
-
-    input/
-    ├── queries/          # sekwencje zapytań {seqid}.fna
-    ├── alleles.fna       # baza alleli MLST
-    └── bigsdb.tsv        # schemat MLST
-    genomesdir/           # genomy do analizy {asmid}.fna.gz
-
-| Ścieżka                      | Opis                                                                      |
-|------------------------------|---------------------------------------------------------------------------|
-| `input/queries/{seqid}.fna`  | po jednym pliku FASTA na locus MLST (fragment genu, np. `gmk`)            |
-| `<genomesdir>/{asmid}.fna.gz`| złożenia genomów gronkowców (FASTA skompresowany gzip); `{asmid}` to numer dostępowy asemblacji |
-| `input/alleles.fna`          | baza alleli MLST (FASTA)                                                  |
-| `input/bigsdb.tsv`           | schemat MLST (profile alleli → ST) w formacie tabelarycznym               |
-
-Nazwy zapytań (`{seqid}`) i asemblacji (`{asmid}`) są wykrywane automatycznie na podstawie nazw plików (`glob_wildcards`), więc dodanie nowego genomu lub locus nie wymaga zmian w kodzie.
-
-
-## Konfiguracja
-
-Plik `config.yml` zawiera parametry potoku. Wykorzystywany jest klucz:
-
-| Klucz       | Opis                                               | Przykład            |
-|-------------|----------------------------------------------------|---------------------|
-| `genomesdir`| ścieżka do katalogu z plikami `{asmid}.fna.gz`     | `genomesdir`        |
-
-Pozostałe parametry (próg e-value `0.01`, minimalne pokrycie zapytania `100`%) są zapisane w sekcji `params` odpowiednich reguł w `Snakefile`.
-
-## Uruchomienie
-
-Z katalogu głównego repozytorium, po aktywacji środowiska `powb-snake`:
-
-```bash
-# podgląd planu wykonania (bez uruchamiania)
-snakemake -n
-
-# uruchomienie potoku na 4 rdzeniach (środowiska reguł tworzone automatycznie)
-snakemake --use-conda --cores 4
-
-# opcjonalnie: wykres grafu zależności (wymaga Graphviz)
-snakemake --dag | dot -Tpng > dag.png
-```
-
-Skrypty z katalogu `scripts/` są wywoływane bezpośrednio, więc muszą mieć uprawnienie do wykonywania (`chmod u+x scripts/*.py`) i nagłówek `#!/usr/bin/env python`.
-
-## Schemat plików wynikowych
-
-| Plik                                  | Opis                                                          |
-|---------------------------------------|---------------------------------------------------------------|
-| `output/tree.newick`                  | drzewo NJ w formacie Newick                                   |
-| `output/tree.png`                     | wizualizacja drzewa                                           |
-| `output/merge_mlst.sh`                | zbiorcza tabela MLST (plik tabelaryczny TSV mimo rozszerzenia `.sh`) |
-| `output/unique.fna`                   | sekwencje loci, po jednej na ST (FASTA)                       |
-| `output/blastn/`, `output/filter/`, `output/merge_flt/`, `output/mlts/` | wyniki pośrednie (na genom / locus) |
-| `log/`                                | logi każdej reguły, osobno dla każdego genomu i locus         |
-
-## Opis reguł
-
-| Reguła       | Wejście                                   | Wyjście                                    | Opis |
-|--------------|-------------------------------------------|--------------------------------------------|------|
-| `blastn`     | zapytanie `{seqid}`, genom `{asmid}`      | `output/blastn/blastn_{asmid}_{seqid}.tsv` | Wyszukiwanie `blastn` (e-value ≤ 0.01); genom jest dekompresowany i przekazywany strumieniem (`-subject -`). |
-| `filter`     | wynik `blastn`                            | `output/filter/filtered_{asmid}_{seqid}.tsv` | Zachowanie trafień z 100% pokrycia zapytania i długością równą długości zapytania (dopasowanie bez przerw). |
-| `merge_flt`  | wyniki `filter` dla wszystkich loci       | `output/merge_flt/merged_{asmid}.tsv`      | Połączenie przefiltrowanych trafień wszystkich loci jednego genomu. |
-| `mlst`       | `merge_flt`, `alleles.fna`, `bigsdb.tsv`  | `output/mlts/mlst_{asmid}.tsv`             | Przypisanie alleli i typu sekwencyjnego (ST) dla jednego genomu. |
-| `merge_mlst` | wyniki `mlst` wszystkich genomów          | `output/merge_mlst.sh`                     | Jedna tabela MLST dla wszystkich genomów. |
-| `unique`     | `merge_mlst`                              | `output/unique.fna`                        | Po jednej połączonej sekwencji loci dla każdego ST (FASTA). |
-| `tree`       | `unique`, `merge_mlst`                    | `output/tree.newick`, `output/tree.png`    | Obliczenie drzewa NJ i jego wizualizacja. |
-| `all`        | –                                         | `output/tree.newick`, `output/tree.png`    | Reguła docelowa: definiuje końcowe wyniki potoku. |
-
-## Testowanie potoku
-
-W celu przetestowania opracowanego potoku obliczeniowego przeanalizowano 349 genomów *Staphylococcus aureus*, które stanowiły materiał badawczy w publikacji Gordon et al. (2017).
-
-Analiza obejmuje następujące etapy:
-
-1. Wyszukiwanie w genomach fragmentów siedmiu loci wykorzystywanych w typowaniu MLST: `arcC`, `aroE`, `glpF`, `gmk`, `pta`, `tpi` oraz `yqiL`.
-2. Identyfikację alleli dla poszczególnych loci.
-3. Przypisanie genomom typów sekwencyjnych (*Sequence Types*, ST) na podstawie zidentyfikowanych alleli.
-4. Konstrukcję drzewa filogenetycznego metodą *Neighbour-Joining*.
-
-## Wyniki i wizualizacja
-
-W wyniku przeprowadzonej analizy zidentyfikowano 8 typów sekwencyjnych:
+The analysis identified eight sequence types:
 
 - ST-8
 - ST-22
@@ -185,27 +68,18 @@ W wyniku przeprowadzonej analizy zidentyfikowano 8 typów sekwencyjnych:
 - ST-2021
 - ST-2434
 
-Uzyskano również 8 unikalnych sekwencji, które zapisano w pliku `output/unique.fna`. Każdemu z analizowanych genomów przypisano odpowiedni typ sekwencyjny.
+Eight unique concatenated MLST sequences were obtained, one for each identified ST.
 
-### Wizualizacja wyników
+The resulting phylogenetic tree is available in Newick format as `tree.newick`. A graphical representation of the tree, accompanied by a horizontal histogram showing the number of genomes assigned to each ST, is available as `tree.png`.
 
-Drzewo filogenetyczne w formacie Newick zapisano w pliku `output/tree.newick`.
+## Comparison with the literature
 
-Dodatkowo wygenerowano graficzną reprezentację drzewa, połączoną z poziomym histogramem przedstawiającym liczbę genomów przypisanych do poszczególnych typów sekwencyjnych. Wizualizacja znajduje się w pliku `output/tree.png`.
+The results were compared with the data reported by Gordon et al. (2017). Table 1 of that publication describes 20 *Staphylococcus aureus* outbreaks, including their clonal complexes and sequence types.
 
-![Drzewo filogenetyczne genomów *Staphylococcus aureus* wraz z histogramem liczby genomów przypisanych do poszczególnych typów sekwencyjnych](output/tree.png)
+All sequence types identified in the analysed dataset were also reported by Gordon et al. (2017), which is consistent with the MLST typing results presented in the publication.
 
-## Porównanie wyników z literaturą
+In the study by Gordon et al. (2017), ST-8 was the most abundant type, with 204 cases across outbreaks D and G. ST-22 (58 cases), ST-228 (50 cases) and ST-30 (35 cases) were also relatively common, while the remaining types were represented by fewer cases.
 
-Wyniki uzyskane za pomocą opracowanego potoku obliczeniowego porównano z danymi przedstawionymi w publikacji Gordon et al. (2017). W tabeli 1 przedstawiono charakterystykę 20 ognisk zakażeń *Staphylococcus aureus*, uwzględniając między innymi przypisane im kompleksy klonalne oraz typy sekwencyjne.
+The generated phylogenetic tree illustrates relationships between the identified sequence types based on their concatenated MLST sequences. ST-22 and ST-30 form a sister pair, as do ST-2434 and ST-772. ST-8 and ST-2021 also form a sister pair, while ST-228 and ST-88 occupy separate positions in the remaining part of the tree.
 
-W analizowanym zbiorze w wyniku naszej analizy zidentyfikowano 8 typów sekwencyjnych, wszystkie zostały również odnotowane w publikacji Gordon et al. (2017), co wskazuje na zgodność uzyskanych wyników typowania MLST z danymi przedstawionymi przez autorów.
-
-W publikacji najliczniej reprezentowany był typ ST-8, obejmujący dwa ogniska epidemiczne (D i G), w których odnotowano łącznie 204 przypadki. Licznie występowały również ST-22 (58 przypadków), ST-228 (50 przypadków) oraz ST-30 (35 przypadków). Pozostałe zidentyfikowane typy sekwencyjne były reprezentowane przez mniejszą liczbę przypadków.
-
-Drzewo filogenetyczne wygenerowane przez potok przedstawia podobieństwo pomiędzy zidentyfikowanymi typami sekwencyjnymi na podstawie analizowanych loci MLST. Można zaobserwować, że ST-22 i ST-30 tworzą jedną parę siostrzaną, natomiast ST-2434 i ST-772 wykazują bliskie podobieństwo i również grupują się razem. Z kolei ST-8 i ST-2021 tworzą odrębną parę siostrzaną. ST-228 i ST-88 zajmują osobne pozycje w obrębie pozostałej części drzewa.
-
-Na podstawie uzyskanych wyników można stwierdzić, że opracowany potok prawidłowo identyfikuje typy sekwencyjne obecne w porównywanym zbiorze danych i umożliwia analizę podobieństwa pomiędzy profilami allelicznymi. Uzyskane drzewo stanowi dodatkową wizualizację zależności pomiędzy zidentyfikowanymi typami ST.
-
-
-
+Overall, the analysis identifies the sequence types present in the dataset and provides a phylogenetic representation of their relationships based on the seven MLST loci.
