@@ -1,1 +1,17 @@
+# --- Nextflow ---
+# Internal Nextflow state, locks and conda environments
+.nextflow/
 
+#log files
+log/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# --- Editors and operating systems ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
