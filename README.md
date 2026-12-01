@@ -13,11 +13,11 @@ Project carried out as part of the course Computational Pipelines in Bioinformat
 
 ## Table of contents
 
-- Overview
-- Repository structure
-- Testing the analysis
-- Results and visualization
-- Comparison with the literature
+- [Overview](#overview)
+- [Repository structure](#repository-structure)
+- [Testing the analysis](#testing-the-analysis)
+- [Results and visualization](#results-and-visualization)
+- [Comparison with the literature](#comparison-with-the-literature)
 
 ## Overview
 
