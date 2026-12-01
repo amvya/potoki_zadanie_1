@@ -20,6 +20,7 @@ The analysis and results are described in the main README.
 .
 ├── Snakefile
 ├── config.yml
+├── README.md
 ├── envs/
 │   ├── powb-snake.yml
 │   ├── powb-blast.yml
